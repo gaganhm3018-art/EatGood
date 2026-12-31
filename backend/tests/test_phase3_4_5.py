@@ -21,6 +21,44 @@ def _auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def test_cors_preflight_allows_production_and_local_frontends(client: TestClient):
+    for origin in (
+        "https://frontend-eight-khaki-27.vercel.app",
+        "http://localhost:5173",
+    ):
+        response = client.options(
+            "/api/demo/status",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == origin
+        assert {
+            method.strip()
+            for method in response.headers["access-control-allow-methods"].split(",")
+        } >= {"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+        allowed_headers = response.headers["access-control-allow-headers"].lower()
+        assert "authorization" in allowed_headers
+        assert "content-type" in allowed_headers
+
+
+def test_cors_preflight_rejects_untrusted_frontend(client: TestClient):
+    response = client.options(
+        "/api/demo/status",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+
+
 def _create_pg_with_residents(client: TestClient, count: int = 3, prefix: str = "pg1"):
     owner = client.post(
         "/api/auth/owner/signup",

@@ -40,13 +40,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Allow ONLY the configured FRONTEND_URL origin to call this API
+# Keep the deployed frontend and local Vite origin available alongside any
+# explicitly configured custom frontend origin.
+trusted_origins = list(
+    dict.fromkeys(
+        (
+            settings.frontend_url,
+            "https://frontend-eight-khaki-27.vercel.app",
+            "http://localhost:5173",
+        )
+    )
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_url],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=trusted_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 # Register feature routers

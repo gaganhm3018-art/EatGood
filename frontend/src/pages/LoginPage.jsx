@@ -22,7 +22,10 @@ export default function LoginPage() {
   useEffect(() => {
     apiFetch("/api/demo/status", { token: null })
       .then((res) => setDemo(res))
-      .catch(() => setDemo(null));
+      .catch((err) => {
+        setDemo(null);
+        setError(err.message);
+      });
   }, []);
 
   const handleSubmit = async (e) => {

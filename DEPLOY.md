@@ -44,7 +44,7 @@ EatGood/
 | --- | --- | --- | --- |
 | `DATABASE_URL` | `postgresql://neondb_owner:PASSWORD@ep-xyz-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require` | **Yes** (falls back to SQLite only if unset locally) | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
 | `JWT_SECRET` | Generate with `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` | **Yes** | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
-| `FRONTEND_URL` | `https://eatgood-frontend.vercel.app` *(exact origin, NO trailing slash)* | **Yes** | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
+| `FRONTEND_URL` | `https://frontend-eight-khaki-27.vercel.app` *(exact origin, NO trailing slash; additional trusted origin for custom deployments)* | **Yes** | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
 | `DEMO_MODE` | `true` *(for demo)* or `false` *(afterwards, to hide demo credentials & disable reset)* | Yes | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `180` *(recommended for demo day)* | Optional | Same (defaults to `30`) |
 | `ESCALATION_DAYS` | `3` | Optional | Same (defaults to `3`) |
@@ -56,6 +56,7 @@ EatGood/
 > - Use Neon's **pooled** connection string (the host contains `-pooler`) for `DATABASE_URL`.
 > - The code reads **only** `DATABASE_URL`. If Neon's Vercel integration creates differently named variables (e.g., `POSTGRES_URL`), add `DATABASE_URL` manually in Vercel Environment Variables.
 > - If Neon gives you a URL starting with `postgres://`, EatGood automatically converts it to `postgresql://` for SQLAlchemy.
+> - CORS explicitly allows `https://frontend-eight-khaki-27.vercel.app` and `http://localhost:5173`, plus the exact origin configured in `FRONTEND_URL`.
 > - Recommended settings: set `ACCESS_TOKEN_EXPIRE_MINUTES=180` for demo day so sessions don't expire mid-demo, and switch `DEMO_MODE=false` afterwards (then redeploy).
 
 ### Frontend Vercel Project (Root Directory: `frontend`)
@@ -110,7 +111,7 @@ Make sure your latest `EatGood` repo is pushed to GitHub (confirm `.env` files a
 
 ### Step E — Connect CORS (`FRONTEND_URL`)
 1. Open the **Backend** Vercel project → **Settings** → **Environment Variables**.
-2. Edit `FRONTEND_URL` to your exact frontend URL (e.g., `https://eatgood-frontend.vercel.app` — **no trailing slash**).
+2. Set `FRONTEND_URL` to your exact frontend URL (**no trailing slash**). The current production origin is `https://frontend-eight-khaki-27.vercel.app`; the backend also allows that origin explicitly.
 3. Go to **Deployments** → click `...` on the latest deployment → **Redeploy** so the new `FRONTEND_URL` takes effect.
 
 ### How to Seed the Neon Database
@@ -140,12 +141,18 @@ If `DEMO_MODE=true`, open your deployed frontend login page and click **Reset de
 ## 4. Troubleshooting
 
 ### CORS Errors (browser console: *"blocked by CORS policy"*)
-- Check `FRONTEND_URL` in the **backend** Vercel project:
-  - Must include `https://`
-  - Must match the exact browser URL (e.g., `https://eatgood-frontend.vercel.app`)
-  - Must **NOT** have a trailing slash (`/`)
-- After updating `FRONTEND_URL`, **Redeploy** the backend project (env var changes do not apply to old deployments).
-- Preview deployments get unique `*.vercel.app` URLs; CORS only allows the single origin configured in `FRONTEND_URL`.
+- Production `https://frontend-eight-khaki-27.vercel.app` and local `http://localhost:5173` are explicitly allowed. For a custom frontend domain, set `FRONTEND_URL` to its exact origin (including `https://`, with no trailing slash) and redeploy the backend.
+- Preview deployments get unique `*.vercel.app` URLs; add the desired preview origin as `FRONTEND_URL` and redeploy the backend.
+- To verify the deployed API and preflight response:
+  ```bash
+  curl -i https://backend-one-ochre-11.vercel.app/health
+  curl -i https://backend-one-ochre-11.vercel.app/api/demo/status \
+    -H 'Origin: https://frontend-eight-khaki-27.vercel.app'
+  curl -i -X OPTIONS 'https://backend-one-ochre-11.vercel.app/api/demo/status' \
+    -H 'Origin: https://frontend-eight-khaki-27.vercel.app' \
+    -H 'Access-Control-Request-Method: GET' \
+    -H 'Access-Control-Request-Headers: authorization,content-type'
+  ```
 
 ### 404 on API Routes or Deep Links
 - **Frontend deep link 404** (e.g., refreshing `/owner` or `/status`): verify `frontend/vercel.json` exists inside the `frontend` Root Directory with the rewrite rule to `/index.html`.
