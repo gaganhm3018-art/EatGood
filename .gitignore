@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & Secrets (NEVER commit .env!)
+.env
+backend/.env
+frontend/.env
+
+# Local SQLite database
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Vite
+node_modules/
+frontend/dist/
+.vite/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
