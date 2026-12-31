@@ -11,7 +11,7 @@ No local filesystem writes or SQLite files are used in production. PDF escalatio
 ## 1. Repository Folder Structure
 
 ```text
-Eatgood/
+EatGood/
 ├── DEPLOY.md                 # This deployment guide
 ├── README.md                 # Project overview, Mermaid diagram, demo script
 ├── backend/                  # Vercel Project 1 (Root Directory: backend)
@@ -42,17 +42,21 @@ Eatgood/
 
 | Name | Example Value | Required? | Where to Set It |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | `postgresql://neondb_owner:PASSWORD@ep-xyz.ap-southeast-1.aws.neon.tech/neondb?sslmode=require` | **Yes** (falls back to SQLite only if unset locally) | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
+| `DATABASE_URL` | `postgresql://neondb_owner:PASSWORD@ep-xyz-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require` | **Yes** (falls back to SQLite only if unset locally) | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
 | `JWT_SECRET` | Generate with `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` | **Yes** | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
 | `FRONTEND_URL` | `https://eatgood-frontend.vercel.app` *(exact origin, NO trailing slash)* | **Yes** | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
-| `DEMO_MODE` | `true` *(for demo)* or `false` *(to hide demo credentials & disable reset)* | Yes | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Optional | Same (defaults to `30`) |
+| `DEMO_MODE` | `true` *(for demo)* or `false` *(afterwards, to hide demo credentials & disable reset)* | Yes | Vercel Dashboard → **Backend Project** → Settings → Environment Variables |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `180` *(recommended for demo day)* | Optional | Same (defaults to `30`) |
 | `ESCALATION_DAYS` | `3` | Optional | Same (defaults to `3`) |
 | `ESCALATION_GRACE_HOURS` | `24` | Optional | Same (defaults to `24`) |
 | `ESCALATION_CLUSTER_COUNT` | `3` | Optional | Same (defaults to `3`) |
 | `ESCALATION_CLUSTER_DAYS` | `7` | Optional | Same (defaults to `7`) |
 
-> Note: If Neon gives you a URL starting with `postgres://`, EatGood automatically converts it to `postgresql://` for SQLAlchemy.
+> Notes:
+> - Use Neon's **pooled** connection string (the host contains `-pooler`) for `DATABASE_URL`.
+> - The code reads **only** `DATABASE_URL`. If Neon's Vercel integration creates differently named variables (e.g., `POSTGRES_URL`), add `DATABASE_URL` manually in Vercel Environment Variables.
+> - If Neon gives you a URL starting with `postgres://`, EatGood automatically converts it to `postgresql://` for SQLAlchemy.
+> - Recommended settings: set `ACCESS_TOKEN_EXPIRE_MINUTES=180` for demo day so sessions don't expire mid-demo, and switch `DEMO_MODE=false` afterwards (then redeploy).
 
 ### Frontend Vercel Project (Root Directory: `frontend`)
 
@@ -69,10 +73,10 @@ Eatgood/
 ### Step A — Create a Neon PostgreSQL Database
 1. Sign up / log in at [https://neon.tech](https://neon.tech) and create a new project (e.g., `eatgood-db`).
 2. Pick a region close to you (e.g., Singapore / AWS Asia Pacific).
-3. Copy the **Connection String** (looks like `postgresql://user:password@ep-...neon.tech/neondb?sslmode=require`).
+3. Copy the **pooled Connection String** (host contains `-pooler`, e.g., `postgresql://user:password@ep-...-pooler...neon.tech/neondb?sslmode=require`).
 
 ### Step B — Push Code to GitHub
-Make sure your latest `Eatgood` repo is pushed to GitHub (confirm `.env` files and `*.db` files are **not** committed — they are listed in `.gitignore`).
+Make sure your latest `EatGood` repo is pushed to GitHub (confirm `.env` files and `*.db` files are **not** committed — they are listed in `.gitignore`).
 
 ### Step C — Deploy the Backend Project (`backend`)
 1. Go to [https://vercel.com/new](https://vercel.com/new) and import your GitHub repository.
@@ -80,10 +84,11 @@ Make sure your latest `Eatgood` repo is pushed to GitHub (confirm `.env` files a
 3. Click **Edit** next to **Root Directory** and select **`backend`**.
 4. Framework Preset: leave as **FastAPI** (or **Other** — Vercel automatically detects `backend/main.py` exporting `app`).
 5. Under **Environment Variables**, add:
-   - `DATABASE_URL` = your Neon connection string
+   - `DATABASE_URL` = your Neon **pooled** connection string (host contains `-pooler`; note that the code reads only `DATABASE_URL`, so add it manually if Neon's Vercel integration creates differently named variables)
    - `JWT_SECRET` = a long random string
    - `FRONTEND_URL` = `https://placeholder.vercel.app` *(we will update this right after deploying the frontend)*
-   - `DEMO_MODE` = `true`
+   - `DEMO_MODE` = `true` *(set to `false` after demo day)*
+   - `ACCESS_TOKEN_EXPIRE_MINUTES` = `180` *(recommended for demo day)*
 6. Click **Deploy**.
 7. Once deployed, copy your backend URL (e.g., `https://eatgood-backend.vercel.app`).
 8. Verify it works by opening `https://eatgood-backend.vercel.app/health` in your browser — you should see:
@@ -108,17 +113,11 @@ Make sure your latest `Eatgood` repo is pushed to GitHub (confirm `.env` files a
 2. Edit `FRONTEND_URL` to your exact frontend URL (e.g., `https://eatgood-frontend.vercel.app` — **no trailing slash**).
 3. Go to **Deployments** → click `...` on the latest deployment → **Redeploy** so the new `FRONTEND_URL` takes effect.
 
-### Step F — Test Live
-- Open `https://eatgood-frontend.vercel.app` → you should see the EatGood login page with the **Demo Mode Accounts** card (when `DEMO_MODE=true`).
-- Refresh directly on `/login` or `/signup/resident` to verify `frontend/vercel.json` SPA rewrites work without 404s.
-
----
-
-## 4. How to Seed the Neon Database
+### How to Seed the Neon Database
 
 You have two easy options:
 
-### Option 1 — From your laptop (recommended)
+#### Option 1 — From your laptop (recommended)
 ```bash
 cd backend
 source .venv/bin/activate
@@ -129,12 +128,16 @@ python -m app.seed
 ```
 This creates all tables (if missing) and seeds **Sri Sai Comforts PG** (`EG-DEMO26`), 1 owner, 20 residents, 3 pending requests, 7×4 menu, 14 days of ratings, 15 complaints, and 10 SUS responses.
 
-### Option 2 — Click "Reset demo data" in the UI
+#### Option 2 — Click "Reset demo data" in the UI
 If `DEMO_MODE=true`, open your deployed frontend login page and click **Reset demo data**. That calls `POST /api/demo/reset` against the connected Neon database.
+
+### Step F — Test Live
+- Open `https://eatgood-frontend.vercel.app` → you should see the EatGood login page with the **Demo Mode Accounts** card (when `DEMO_MODE=true`).
+- Refresh directly on `/login` or `/signup/resident` to verify `frontend/vercel.json` SPA rewrites work without 404s.
 
 ---
 
-## 5. Troubleshooting
+## 4. Troubleshooting
 
 ### CORS Errors (browser console: *"blocked by CORS policy"*)
 - Check `FRONTEND_URL` in the **backend** Vercel project:

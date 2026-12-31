@@ -20,6 +20,20 @@ function getApiBase() {
 }
 
 export const TOKEN_KEY = "eatgood_token";
+export const SESSION_EXPIRED_MESSAGE = "Your session expired. Please sign in again.";
+
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+}
+
+function handleUnauthorized() {
+  setStoredToken(null);
+  if (unauthorizedHandler) {
+    unauthorizedHandler(SESSION_EXPIRED_MESSAGE);
+  }
+}
 
 export function getStoredToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -71,6 +85,9 @@ export async function apiFetch(path, { method = "GET", body, token } = {}) {
   const data = isJson ? await response.json() : null;
 
   if (!response.ok) {
+    if (response.status === 401 && authToken) {
+      handleUnauthorized();
+    }
     const message = formatErrorMessage(
       data,
       `Request failed with status ${response.status}.`
@@ -91,6 +108,9 @@ export async function apiFetchBlob(path) {
   const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
   const response = await fetch(`${getApiBase()}${path}`, { headers });
   if (!response.ok) {
+    if (response.status === 401 && authToken) {
+      handleUnauthorized();
+    }
     let message = `Download failed (${response.status}).`;
     try {
       const data = await response.json();
@@ -98,7 +118,9 @@ export async function apiFetchBlob(path) {
     } catch {
       // ignore non-JSON body
     }
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
   return response.blob();
 }

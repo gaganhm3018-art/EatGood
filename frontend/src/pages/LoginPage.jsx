@@ -6,7 +6,7 @@ import { Alert, BrandLogo, FormField } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, sessionMessage, clearSessionMessage } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -29,6 +29,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setInfo("");
+    clearSessionMessage();
     setSubmitting(true);
     try {
       const user = await login(email.trim(), password);
@@ -48,6 +49,7 @@ export default function LoginPage() {
     setEmail(acct.email);
     setPassword(acct.password);
     setError("");
+    clearSessionMessage();
   };
 
   const handleResetDemo = async () => {
@@ -57,6 +59,7 @@ export default function LoginPage() {
     setResetting(true);
     setError("");
     setInfo("");
+    clearSessionMessage();
     try {
       const res = await apiFetch("/api/demo/reset", { method: "POST", token: null });
       setInfo(res.message);
@@ -81,7 +84,7 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="card space-y-4">
-          <Alert>{error}</Alert>
+          <Alert>{error || sessionMessage}</Alert>
           <Alert variant="success">{info}</Alert>
 
           <FormField label="Email address">

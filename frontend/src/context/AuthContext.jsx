@@ -7,13 +7,31 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { apiFetch, getStoredToken, setStoredToken } from "../api/client";
+import { useNavigate } from "react-router-dom";
+import {
+  apiFetch,
+  getStoredToken,
+  SESSION_EXPIRED_MESSAGE,
+  setStoredToken,
+  setUnauthorizedHandler,
+} from "../api/client";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sessionMessage, setSessionMessage] = useState("");
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      setSessionMessage(SESSION_EXPIRED_MESSAGE);
+      navigate("/login", { replace: true });
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [navigate]);
 
   const refreshUser = useCallback(async () => {
     const token = getStoredToken();
@@ -42,6 +60,7 @@ export function AuthProvider({ children }) {
   const saveSession = useCallback((tokenResponse) => {
     setStoredToken(tokenResponse.access_token);
     setUser(tokenResponse.user);
+    setSessionMessage("");
     return tokenResponse.user;
   }, []);
 
@@ -81,9 +100,14 @@ export function AuthProvider({ children }) {
     [saveSession]
   );
 
+  const clearSessionMessage = useCallback(() => {
+    setSessionMessage("");
+  }, []);
+
   const logout = useCallback(() => {
     setStoredToken(null);
     setUser(null);
+    setSessionMessage("");
   }, []);
 
   return (
@@ -91,6 +115,8 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
+        sessionMessage,
+        clearSessionMessage,
         login,
         signupOwner,
         signupResident,
